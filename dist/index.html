@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Board Games - Coleção</title>
+    <link rel="stylesheet" href="web/css/app.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div class="logo">🎲</div>
+                <h1>Board Games Collection</h1>
+            </div>
+
+            <div class="stats">
+                <div class="stats-content">
+                    <div class="stat-item">
+                        <div class="stat-label">Total Pago</div>
+                        <div class="stats-number" id="total-pago">—</div>
+                    </div>
+                    <div class="stat-divider"></div>
+                    <div class="stat-item">
+                        <div class="stat-label">Jogos com Preço</div>
+                        <div class="stats-number" id="games-count">—</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="scroll-hint">✨ Explore sua coleção — clique em um jogo para ver os detalhes</div>
+        <div class="aviso-detalhes" id="aviso-catalogo">
+            Lista de jogos não encontrada. Rode <code>npm run merge</code> para gerar <code>data/games_catalog.js</code>.
+        </div>
+        <div class="aviso-detalhes" id="aviso-detalhes">
+            Detalhes ainda não coletados. Rode <code>npm run sync</code> para gerar <code>data/game_details.js</code>.
+        </div>
+
+        <section class="toolbar" id="toolbar" aria-label="Busca, filtros e tamanho das capas" hidden></section>
+        <div class="sem-resultados" id="sem-resultados" hidden>
+            Nenhum jogo com esses filtros. <button type="button" class="link-btn" id="sem-resultados-limpar">Limpar filtros</button>
+        </div>
+
+        <div class="gallery" id="gallery"></div>
+
+        <div class="modal-backdrop" id="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal" id="modal"></div>
+        </div>
+
+        <footer>
+            <p>&copy; 2026 - Board Games Collection</p>
+        </footer>
+    </div>
+
+    <!-- Configuração da nuvem (Supabase). Vazia = modo local: data.js lê data/*.js e guarda as edições no navegador -->
+    <script src="web/config.js"></script>
+    <!-- Código -->
+    <script src="web/js/format.js"></script>
+    <script src="web/js/filters.js"></script>
+    <script src="web/js/data.js"></script>
+    <script src="web/js/app.js"></script>
+</body>
+</html>
