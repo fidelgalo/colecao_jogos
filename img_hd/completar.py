@@ -1,0 +1,77 @@
+"""Completa lacunas com imagens das lojas, preservando arquivos e índice anteriores."""
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
+from urllib.request import urlopen
+import hashlib, json, re, time
+from PIL import Image, ImageOps
+
+root = Path('img_hd')
+def source(token):
+    kind, value = token[0], token[1:]
+    if kind == 'e' and re.fullmatch(r'[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+(?:\.jpg)?', value):
+        return 'https://cdn1.epicgames.com/'+value
+    if kind == 'v' and re.fullmatch('[a-f0-9]{64}\\.jpg',value):
+        return 'https://images.gog-statics.com/'+value
+    if kind == 'g' and re.fullmatch('[a-f0-9]{64}',value):
+        return 'https://images.gog-statics.com/'+value+'.jpg'
+    steam = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'
+    if kind == 's' and re.fullmatch('[0-9]+/(?:[a-f0-9]{40}/)?[a-zA-Z0-9_-]+',value):
+        return steam+value+'.jpg'
+    if kind == 'c' and value.isdecimal():
+        return steam+value+'/library_600x900_2x.jpg'
+    raise ValueError('Fonte inválida')
+
+def signature(im):
+    pixels=list(im.convert('L').resize((17,10)).getdata())
+    return sum((pixels[i]>pixels[i+1])<<i for i in range(169) if i%17!=16)
+
+def process(line):
+    code, count, *tokens = line.split()
+    assert re.fullmatch('[1-9][0-9]*',code) and 0<=int(count)<=12
+    directory=root/'galeria'/code
+    cover=root/'capas'/('extra-'+code+'.jpg')
+    existing=list(directory.glob('*.webp'))
+    left=min(12-len(existing),int(count)-sum(p.name.startswith('extra-') for p in existing))
+    seen=[]
+    for path in existing:
+        with Image.open(path) as im: seen.append(signature(im))
+    added=[]
+    for token in tokens:
+        portrait=token[0] in 'cev'
+        if portrait and cover.exists() or not portrait and left<=0:continue
+        target=cover if portrait else directory/('extra-'+hashlib.sha256(token.encode()).hexdigest()[:24]+'.webp')
+        if target.exists():continue
+        try:
+            with urlopen(source(token),timeout=12) as r:
+                data=r.read(12582912)
+            with Image.open(BytesIO(data)) as im:
+                if im.format not in ('JPEG','WEBP','PNG') or im.width*im.height>24000000:continue
+                if portrait:
+                    if im.width<600 or im.height<900 or not .55<im.width/im.height<.81:continue
+                    output=ImageOps.fit(im.convert('RGB'),(600,900),method=Image.Resampling.LANCZOS)
+                else:
+                    if im.width<1280 or im.height<720 or im.width/im.height>2.66:continue
+                    sig=signature(im)
+                    if any((sig^s).bit_count()<13 for s in seen):continue
+                    im.thumbnail((1920,1080))
+                    if im.width<1280 or im.height<720:continue
+                    output=im.convert('RGB')
+                target.parent.mkdir(exist_ok=True)
+                output.save(target,quality=91 if portrait else 81,method=2)
+                if not portrait:
+                    seen.append(sig)
+                    left-=1
+                added.append(target.relative_to(root).as_posix())
+        except (OSError,ValueError) as err:
+            if getattr(err,'code',0)==429:time.sleep(15)
+    return added
+
+if __name__=='__main__':
+    index=root/'indice.json'
+    files=set(json.loads(index.read_text()))
+    lines=(root/'complemento.tsv').read_text().splitlines()
+    with ThreadPoolExecutor(6) as pool:
+        for additions in pool.map(process,lines):files.update(additions)
+    index.write_text(json.dumps(sorted(files),separators=(',',':'))+'\n')
+    print(len(files),'arquivos disponíveis')
