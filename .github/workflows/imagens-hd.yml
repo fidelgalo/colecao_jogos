@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['img_hd/fontes.tsv']
+    paths: ['img_hd/fontes.tsv', 'img_hd/complemento.tsv']
 permissions:
   contents: write
 concurrency:
@@ -16,13 +16,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Baixar capas e capturas verificadas
+        env:
+          COMPLEMENTO: ${{ contains(github.event.head_commit.message, '[complemento]') }}
         run: |
           python3 -m venv "$RUNNER_TEMP/hd"
           "$RUNNER_TEMP/hd/bin/pip" install --quiet Pillow
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for grupo in capas galeria/{1..9}; do
-            "$RUNNER_TEMP/hd/bin/python" img_hd/sincronizar.py "$grupo"
+          grupos=(capas galeria/{1..9} complemento)
+          if [ "$COMPLEMENTO" = true ]; then grupos=(complemento); fi
+          for grupo in "${grupos[@]}"; do
+            if [ "$grupo" = complemento ]; then
+              "$RUNNER_TEMP/hd/bin/python" img_hd/completar.py
+            else
+              "$RUNNER_TEMP/hd/bin/python" img_hd/sincronizar.py "$grupo"
+            fi
             git add -- img_hd/capas img_hd/galeria img_hd/indice.json
             if ! git diff --cached --quiet; then
               git commit -m "Atualiza imagens HD em $grupo"
