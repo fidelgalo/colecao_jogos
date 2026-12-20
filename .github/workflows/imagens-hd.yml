@@ -1,0 +1,31 @@
+name: Imagens HD
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['img_hd/fontes.tsv']
+permissions:
+  contents: write
+concurrency:
+  group: imagens-hd
+  cancel-in-progress: false
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar capas e capturas verificadas
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hd"
+          "$RUNNER_TEMP/hd/bin/pip" install --quiet Pillow
+          "$RUNNER_TEMP/hd/bin/python" img_hd/sincronizar.py
+      - name: Publicar apenas novas imagens e o índice
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- img_hd/capas img_hd/galeria img_hd/indice.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Atualiza imagens HD do acervo"
+            git push origin HEAD:main
+          fi
