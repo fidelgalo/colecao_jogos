@@ -17,6 +17,8 @@ def source(token):
         return 'https://images.gog-statics.com/'+value+'.jpg'
     if kind == 'u' and re.fullmatch(r'[0-9]{1,22}/[a-fA-F0-9]{40,64}',value):
         return 'https://images.steamusercontent.com/ugc/'+value+'/'
+    if kind == 'w' and re.fullmatch(r'[a-zA-Z0-9_/-]+\.webp',value):
+        return 'https://files.vgtimes.com/gallery/main/'+value
     steam = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/'
     if kind == 's' and re.fullmatch('[0-9]+/(?:[a-f0-9]{40}/)?[a-zA-Z0-9_-]+',value):
         return steam+value+'.jpg'
@@ -28,14 +30,26 @@ def signature(im):
     pixels=list(im.convert('L').resize((17,10)).getdata())
     return sum((pixels[i]>pixels[i+1])<<i for i in range(169) if i%17!=16)
 
+pages={"91001":"starcraft-2-wings-of-liberty","91002":"hearthstone-heroes-of-warcraft","91003":"world-of-warcraft","91004":"diablo-3","91005":"hyper-scape","91006":"gears-of-war-ultimate-edition","91000010":"fortnite","91000011":"genshin-impact","91000013":"alan-wake-remastered","93000085":"magic-legends","94000116":"counter-strike-global-offensive"}
 def candidates(code, directory, tokens, goal):
+    if code in pages:
+        slug=pages[code]
+        try:
+            address='https://vgtimes.com/games/'+slug+'/screenshots/'
+            with urlopen(address,timeout=12) as response:
+                if response.geturl().rstrip('/')!=address.rstrip('/'):return
+                html=response.read(3000000).decode('utf-8','ignore')
+            for item in list(dict.fromkeys(re.findall(r'https://files\.vgtimes\.com/gallery/main/([a-zA-Z0-9_/-]+\.webp)',html)))[:25]:
+                yield 'w'+item
+        except (OSError,ValueError):pass
+        return
     # Começar pelas imagens da loja, depois consultar a seção de capturas do próprio jogo.
     for line in (sources.get(code, []) if goal else []):
         if not (directory/(line.split('/')[-1]+'.webp')).exists():
             yield 's'+code+'/'+line
     yield from tokens
     if not goal:return
-    for page in [1,2]:
+    for page in ([1,2,3] if code=='100' else [3,4,5]):
         try:
             with urlopen('https://steamcommunity.com/app/'+code+'/screenshots/?browsefilter=toprated&p='+str(page),timeout=10) as response:
                 html=response.read(3000000).decode('utf-8','ignore')
@@ -59,7 +73,7 @@ def process(line):
     left=min(12-len(existing),int(count)-sum(p.name.startswith('extra-') for p in existing))
     goal=int(tokens.pop()[1:]) if tokens and re.fullmatch('a([1-9]|1[012])',tokens[-1]) else 0
     if goal:left=goal-len(existing)
-    if left<=0 and not any(t[0] in 'cev' for t in tokens):return []
+    if left<=0 and (cover.exists() or not any(t[0] in 'cev' for t in tokens)):return []
     seen=[]
     for path in existing:
         with Image.open(path) as im: seen.append(signature(im))
